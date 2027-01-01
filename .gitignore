@@ -1,0 +1,35 @@
+# macOS metadata
+.DS_Store
+
+# Python environments
+.venv*/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Local editor configuration
+.vscode/
+
+# LaTeX compilation artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.xsim
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+
+# Beamer compilation artifacts
+*.nav
+*.snm
+*.vrb

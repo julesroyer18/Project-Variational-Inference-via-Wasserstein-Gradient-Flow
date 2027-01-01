@@ -1,0 +1,559 @@
+\documentclass[10pt, aspectratio=169]{beamer}
+
+% --- Packages ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsfonts, amsthm}
+\usepackage{bm}
+\usepackage{tikz}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{comment}
+
+% --- TikZ Libraries ---
+\usetikzlibrary{positioning, arrows.meta, calc, shapes}
+
+% --- Beamer Theme ---
+\usetheme{metropolis} % Clean, scientific look
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{block title}{bg=black!10,fg=black}
+\setbeamercolor{block body}{bg=black!2,fg=black}
+
+% --- Custom Commands ---
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\BW}{\mathrm{BW}}
+\newcommand{\ptwo}{\mathcal{P}_2}
+\newcommand{\N}{\mathcal{N}}
+
+% --- Meta Data ---
+\title{Variational Inference via Wasserstein Gradient Flows}
+\subtitle{Bridging the Gap between MCMC and VI}
+\date{January 2026}
+\author{Lambert et al (2022).\\ (Presented by Jules Royer, Tristan Montalbetti)}
+\institute{Inria, MIT, ENS, Mines Paris PSL}
+
+\begin{document}
+
+\maketitle
+
+% ==============================================================================
+% SLIDE 1: INTRO
+% ==============================================================================
+\begin{frame}{1. Introduction}
+    \textbf{Target:} Approximate a posterior density $\pi(x) \propto e^{-V(x)}$ on $\R^d$.
+    \vspace{0.5em}
+    \begin{columns}
+        \begin{column}{0.48\textwidth}
+            \metroset{block=fill}
+            \begin{block}{MCMC: Sampling (Langevin)}
+                Follows the SDE:
+                \begin{equation}
+                    dX_t = -\nabla V(X_t)dt + \sqrt{2}dB_t \tag{1}\label{eq:langevin}
+                \end{equation}
+                \textbf{Pros:} Asymptotically exact, has theoretical guarantees
+                
+                \textbf{Cons:} slow, burn-in adjustment
+            \end{block}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \metroset{block=fill}
+            \begin{block}{Variational Inference}
+                Minimizes divergence:
+                \begin{equation}
+                    q^* = \arg \min_{q \in \mathcal{Q}} \KL(q || p_i) \tag{2}
+                \end{equation}
+                
+                \textbf{Pros:} Fast
+                
+                \textbf{Cons:} Biased, weaker guarantees
+            \end{block}
+        \end{column}
+    \end{columns}
+    \vspace{1em}
+    \textbf{Question:} Can VI be seen as the same flow as Langevin on a smaller space, to derive guarantees from geometry ?
+    
+\end{frame}
+
+% ==============================================================================
+% SLIDE 2: GEOMETRY
+% ==============================================================================
+
+\begin{frame}{2. Reminder: Geometry of the Bures-Wasserstein space}
+\metroset{block=fill}
+
+\begin{columns}[T,onlytextwidth]
+
+% ---------- LEFT COLUMN ----------
+\begin{column}{0.58\linewidth}
+
+\begin{alertblock}{$\BW(\R^d)$ is \textbf{$W_2$-geodesically convex} inside $\ptwo(\R^d)$}
+\footnotesize
+The Optimal Transport map between two Gaussians is \textbf{affine} ($Tx = Ax + b$). $\Rightarrow$ $W_2$-geodesic between two Gaussians consists \textit{entirely} of Gaussians.
+
+$W_2$ has \textbf{closed-form} for Gaussians:
+\[
+W_2^2(\N_0, \N_1)
+=
+\|m_0 - m_1\|^2
++
+\mathcal B^2(\Sigma_0,\Sigma_1)
+\tag{5}
+\]
+with $
+\mathcal B^2(\Sigma_0,\Sigma_1)=\mathrm{tr}(\Sigma_0 + \Sigma_1 - 2(\Sigma_0^{1/2}\Sigma_1\Sigma_0^{1/2})^{1/2})
+$
+
+\textbf{Tangent space} is also affine:
+\[
+T_p\BW(\R^d)
+=\bigl\{\,x\mapsto a+S(x-m_p)\;\big|\;a\in\R^d,\;S\in\mathbb S^d\,\bigr\}.
+\]
+
+
+\textbf{BW-gradient} is related to Euclidean gradient:
+\[
+\nabla_{\BW} f(m,\Sigma)=\big(\nabla_m f(m,\Sigma),\;2\,\nabla_\Sigma f(m,\Sigma)\big).
+\]
+\end{alertblock}
+
+\end{column}
+
+% ---------- RIGHT COLUMN ----------
+\begin{column}{0.40\linewidth}
+
+\centering
+\includegraphics[width=\linewidth]{figures/bures_wasserstein_geodesic.png}
+
+\vspace{0.3em}
+Illustration of geodesics in $\BW(\R^d)$.
+
+
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{2. Reminder, JKO (1998): Langevin marginals follow $W_2$ gradient flow of KL}
+\vspace{-0.35em}
+\small
+
+\begin{columns}[T,onlytextwidth]
+
+% ---------------- LEFT: SHORT BULLETS ----------------
+\begin{column}{0.56\linewidth}
+
+\begin{itemize}\setlength{\itemsep}{0.55em}
+\item \textbf{Langevin :} SDE on $X_t$ with $\pi$ as stationary distribution.
+\item \textbf{Fokker Planck} PDE on density $\rho_t$ of $X_t$
+\[
+\partial_t \rho_t=\Delta\rho_t+\nabla\!\cdot(\rho_t\nabla V).
+\]
+
+\item \textbf{Continuity form:} $\partial_t\rho_t+\nabla\!\cdot(\rho_t v_t)=0$ with velocity field
+\[
+v_t=-\nabla\log\!\Big(\frac{\rho_t}{\pi}\Big)=-\nabla_{W_2} \mathcal F (\rho).
+\]
+
+\item $(\rho_t)_t$ is \textbf{$W_2$ gradient flow of} $\mathcal F(\rho)=\mathrm{KL}(\rho\mid\mid\pi)$.
+
+\item \textbf{In practice (JKO):} simulate the flow by proximal steps in $(W_2)$
+
+\end{itemize}
+
+\end{column}
+
+% ---------------- RIGHT: FIGURE ----------------
+\begin{column}{0.40\linewidth}
+
+\centering
+\includegraphics[width=\linewidth]{figures/wasserstein_flow_schematic.png}
+
+Illustration of gradient flow $(\alpha_t)$.
+
+\end{column}
+
+\end{columns}
+\end{frame}
+
+
+
+% ==============================================================================
+% SLIDE 3: THEOREM 1
+% ==============================================================================
+\begin{frame}{3. Theorem 1: Optimality of Särkka's ODEs}
+    Langevin gives an intractable ODE on the moments $(m_t,\Sigma_t)$ of $X_t$; Särkkä’s heuristic replaces $X_t$ by $Y_t \sim \mathcal N(m_t,\Sigma_t)$:
+    \begin{equation}
+        \begin{aligned}
+            \dot{m}_t &= -\E_{p_t} \nabla V(Y_t) \\
+            \dot{\Sigma}_t &= 2I - \E_{p_t} [\nabla V(Y_t) \otimes (Y_t - m_t) + (Y_t - m_t) \otimes \nabla V(Y_t)]
+        \end{aligned} \tag{4}
+    \end{equation}
+    
+    \metroset{block=fill}
+    \begin{alertblock}{Theorem 1 (Lambert et al.)}
+        The system \textbf{(4)} is exactly the \textbf{Gradient Flow} of the $\KL$ divergence on the Bures-Wasserstein manifold $\BW(\R^d)$ equipped with the $W_2$ metric.
+    \end{alertblock}
+    
+    $\Rightarrow$ Särkkä heuristic is \textbf{optimal} in the sense it is the steepest decrease of KL on $\BW(\R^d)$
+    
+    $\Rightarrow$ Gradient-flow theory is now usable to derive guarantee convergence
+\end{frame}
+
+
+
+% =========================
+% 1-slide SUMMARY (main deck) — parametrized min + 4 steps + OT + gradient-flow
+% =========================
+\begin{frame}{Sketch of proof of Theorem 1}
+\metroset{block=fill}
+\footnotesize
+\begin{block}{\small Bures-JKO update $\approx$ Implicit Euler Proximal Step}
+\begin{equation}
+p_{t+h} \in \arg\min_{p\in \BW(\R^d)}
+\left\{\KL(p\mid \mid \pi)+\frac{1}{2h}W_2^2(p,p_t)\right\}.
+\tag{13}
+\end{equation}
+\end{block}
+
+\vspace{-0.35em}
+\begin{block}{\small 4 steps}
+\vspace{-0.35em}
+\begin{enumerate}\setlength\itemsep{0.15em}
+\item \textbf{Parametrize:}
+\[
+\min_{m,\Sigma}\; L(m,\Sigma)
+=\KL\!\big(\N(m,\Sigma)\,\|\,\pi\big)
++\frac{1}{2h}\,\|m-m_t\|^2
++\frac{1}{2h}\,B^2(\Sigma_t,\Sigma)
+\tag{14}
+\]
+
+\item \textbf{Mean optimality:} IBP gives
+$\nabla_m\KL(\mathcal N(m,\Sigma)\|\pi)=-\E_{p}[\nabla\log\pi(x)]$.
+\[
+\text{Set } \nabla_m L=0 \,\,\,\, \Rightarrow \,\,\,\, \frac{m_{t+h}-m_t}{h}=\E_{p_{t+h}}[\nabla\log\pi(x)].
+\]
+\item \textbf{Covariance optimality:} IBP gives
+$\nabla_\Sigma\KL=-\tfrac12\Sigma^{-1}-\tfrac12\E_{p}[\nabla^2\log\pi(x)]$ and
+\[
+\nabla_\Sigma B^2(\Sigma_t,\Sigma)=I-T^{\Sigma,\Sigma_t},
+\quad
+T^{A,B}=A^{-1/2}(A^{1/2}BA^{1/2})^{1/2}A^{-1/2},
+\]
+where $T^{\Sigma,\Sigma_t}$ is the \textbf{OT map between centered Gaussians}.
+\[
+\text{Set } \nabla_\Sigma L=0 \,\,\,\, \Rightarrow \,\,\,\, I=T^{\Sigma_{t+h},\Sigma_t}+h\,\Sigma_{t+h}^{-1}+h\,\E_{p_{t+h}}[\nabla^2\log\pi(x)].
+\tag{16}
+\]
+\item \textbf{Linearize OT $\Rightarrow$ ODEs:} linearize the OT constraint
+$T(\Sigma)\Sigma T(\Sigma)=\Sigma_t$ at $\Sigma=\Sigma_t$ and let $h\downarrow 0$ to obtain
+\[
+\dot m_t=\E_{p_t}[\nabla\log\pi(x)],\qquad
+\dot\Sigma_t
+=2I+\Sigma_t\,\E_{p_t}[\nabla^2\log\pi]+\E_{p_t}[\nabla^2\log\pi]\,\Sigma_t.
+\tag{21}
+\]
+\end{enumerate}
+\vspace{-0.35em}
+\end{block}
+\end{frame}
+
+\begin{frame}
+\vspace{-0.35em}
+\begin{block}{Gradient-flow interpretation}
+\vspace{-0.25em}
+Let $T_{t+h\to t}$ be the OT map transporting $p_{t+h}$ back to $p_t$. JKO optimality rewrites as
+\[
+\frac{T_{t+h\to t}-\mathrm{id}}{h}
+=\big[\nabla_{\mathrm{BW}}\KL(\cdot\|\pi)\big](p_{t+h}),
+\tag{23}
+\]
+so, as $h\to 0$:
+\[(23) g\approx -v_t = \nabla \mathcal{F}(p)\]
+
+\vspace{-0.25em}
+\end{block}
+\end{frame}
+
+
+% ==============================================================================
+% SLIDE 5: ALGORITHMS
+% ==============================================================================
+\begin{frame}{4. Time Discretization: Two Implementation Paths}
+    
+    \begin{columns}[T]
+        \begin{column}{0.45\textwidth}
+            \metroset{block=fill}
+            \begin{block}{1. Direct ODE Integration}
+                \small
+                Numerically integrate Eq (4) (with Runge-Kutta).
+                \begin{itemize}
+                    \item \textbf{Pros:} Very precise; used for paper's exp.
+                    \item \textbf{Cons:} No \textbf{theoretical convergence} guarantee. Drift in high dimensions.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        
+       % --- RIGHT: BW-SGD ---
+        \begin{column}{0.55\textwidth}
+            \metroset{block=fill}
+            \begin{block}{2. Bures-Wasserstein SGD (Alg. 1)}
+                \footnotesize
+                \textbf{Sample:} $\hat X_k \sim \mathcal N(m_k, \Sigma_k)$.
+                \begin{itemize}
+                    \item \textbf{Gradient Calculation:}
+                    \vspace{-0.3em}
+                    \[ \widehat{\nabla_{\BW}F}(p_k) = (\nabla V(\hat X_k),\; \nabla^2 V(\hat X_k)-\Sigma_k^{-1}) \]
+                    
+                    \item \textbf{Parameter Update:}
+                    \begin{equation*}
+                        m_{k+1} \leftarrow m_k - h \nabla V(\hat X_k), \quad 
+                        \Sigma_{k+1} \leftarrow \mathrm{clip}[M_k \Sigma_k M_k]
+                    \end{equation*}
+                    
+                    \item \textbf{Pros:} cf Thm. 4 \textbf{Cons:} Requires Hessian $\nabla^2 V$.
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+    
+    \centering
+    % --- Add this at the bottom of the slide (after the Trade-off line)
+    \metroset{block=fill}
+    \begin{block}{\footnotesize Thm.\ 4 (non asymptotic exponential decay on error in polynomial time for Alg.\ 1)}
+        \footnotesize
+        If $0 < \alpha I \preceq \nabla^2V \preceq I$ and $h \le \alpha^2/60$, then:
+        \[
+            \mathbb E\,W_2^2(p_k,\hat\pi) \le e^{-\alpha k h}W_2^2(p_0,\hat\pi) + \frac{36\,d\,h}{\alpha^2}
+        \]
+        $\Rightarrow$ \alert{\textbf{First MCMC-style, non-asymptotic polynomial-time guarantee for VI.}}
+    \end{block}
+
+\end{frame}
+
+% ==============================================================================
+% SLIDE 6: MIXTURES
+% ==============================================================================
+
+\begin{frame}{5. Extension: Gaussian Particle Flows (Theorem 5)}
+    
+    \metroset{block=fill}
+    \begin{block}{\small Lifting: From Parameters to Particle Clouds}
+        \footnotesize
+        Lift to a distribution $\mu$ over Gaussian parameters $\theta=(m,\Sigma)$ such that:
+        \[
+            p_\mu(x)=\int p_\theta(x)\,d\mu(\theta) \quad \text{with} \quad p_\mu \in \mathcal P_2(\BW(\R^d)).
+        \]
+        Transform the mixture $p_\mu(x)$ into a dynamic \textbf{system of particles} moving in Wasserstein geometry.
+    \end{block}
+
+    \vspace{-0.2em}
+    \metroset{block=fill}
+    \begin{block}{\small Interacting ODEs (Theorem 5)}
+        \footnotesize
+        Each particle $(m^{(i)}, \Sigma^{(i)})$ evolves based on the \textbf{global} mixture density $p_\mu$:
+        \begin{equation*}
+             \dot{m}^{(i)} = -\E_{p^{(i)}} \left[ \nabla_x \ln \frac{\textcolor{blue}{p_\mu}}{p_\text{target}} \right] \quad \text{(and similarly for } \Sigma^{(i)}\text{)}
+        \end{equation*}
+        Gradient $\nabla \ln \textcolor{blue}{p_\mu}$ depends on \textit{all} particles. If particles overlap, $p_\mu$ spikes, creating a \textbf{repulsive gradient preventing mode collapse}.
+    \end{block}
+
+    \begin{alertblock}{\small The Trade-off}
+        \footnotesize
+        \textbf{Sacrifice theoretical convergence guarantees} (non-convexity) to gain \textbf{physical particle interaction}.
+    \end{alertblock}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 7: EXPERIMENTS
+% ==============================================================================
+\begin{frame}{Experiments: Geometry Matters for Mixtures}
+    \centering
+    \vspace{-0.3em}
+
+    % --- 1. FIXED WEIGHTS ---
+    \textbf{1. Fixed Weights} {\scriptsize (weights held constant, only $m_k, \Sigma_k$ move)}
+    \par
+    \vspace{0.2em}
+    % height=0.35\textheight ensures it takes up ~35% of the screen height
+    \includegraphics[width=0.95\textwidth, height=0.35\textheight, keepaspectratio]{figures/Target3_Comparison-10-Fixed-2D-3-Synthesis.png}
+
+    \vspace{0.3em} % Small gap between experiments
+
+    % --- 2. FISHER WEIGHTS ---
+    \textbf{2. Fisher Weights} {\scriptsize (weights updated via Wasserstein Fisher-Rao metric)}
+    \par
+    \vspace{0.2em}
+    \includegraphics[width=0.95\textwidth, height=0.35\textheight, keepaspectratio]{figures/Target3_Comparison-10-Fisher-2D-3-Synthesis.png}
+    
+\end{frame}
+
+
+
+% ==============================================================================
+% SLIDE 8: CONCLUSION
+% ==============================================================================
+
+\begin{frame}{Conclusion}
+    \begin{itemize}\setlength{\itemsep}{0.6em}
+      \item \textbf{Core Bridge:} Langevin/Fokker--Planck is the $W_2$ gradient flow of $\KL(\cdot\mid\pi)$; restricting this flow to Gaussians with the \textbf{Bures--Wasserstein} metric yields \textbf{exactly Särkkä's moment ODEs} (not a heuristic).
+      \item \textbf{Two implementation paths:}
+      \begin{itemize}\setlength{\itemsep}{0.35em}
+        \item[(i)] \textbf{ODE integration} of the Gaussian/mixture flow (sigma-point expectations + square-root covariances) $\rightarrow$ strong empirical performance;
+        \item[(ii)] \textbf{BW-SGD (Alg.\ 1)} time-discretization $\rightarrow$ needs Hessians but gives \textbf{non-asymptotic, polynomial-time guarantees} under log-concavity/smoothness.
+      \end{itemize}
+      \item \textbf{Why it matters:} puts VI on a \textbf{transport-geometric} foundation comparable to Langevin MCMC, and extends naturally to \textbf{interacting Gaussian ``particles''} (mixtures) for higher expressivity.
+    \end{itemize}
+
+    
+    \vspace{1em}
+    \centering
+    \textit{Thank you.}
+\end{frame}
+
+
+% ==============================================================================
+% APPENDIX
+% ==============================================================================
+\appendix
+
+
+
+% =========================
+% Reformat (no columns) — spread across multiple slides
+% =========================
+
+% -------------------------
+% Slide 1: Step 1 (JKO)
+% -------------------------
+\begin{frame}{Appendix: Proof of Theorem 1 - 1}
+\small
+\vspace{-0.35em}
+
+\metroset{block=fill}
+\begin{block}{1) Bures--JKO step (implicit Euler in $W_2$)}
+\vspace{-0.2em}
+\begin{equation}
+p_{t+h}=\arg\min_{p\in\BW(\R^d)}
+\left\{\KL(p\|\pi)+\frac{1}{2h}W_2^2(p,p_t)\right\}
+\qquad \text{(13)}
+\end{equation}
+\vspace{-0.4em}
+
+Restrict to Gaussians $p=\N(m,\Sigma)$, $p_t=\N(m_t,\Sigma_t)$:
+\[
+W_2^2(p,p_t)=\|m-m_t\|^2 + B^2(\Sigma_t,\Sigma).
+\]
+
+\vspace{-0.2em}
+\begin{align}
+\min_{m,\Sigma}\; L(m,\Sigma)
+&=\KL\!\big(\N(m,\Sigma)\,\|\,\pi\big)
++\frac{1}{2h}\,\|m-m_t\|^2
++\frac{1}{2h}\,B^2(\Sigma_t,\Sigma)
+\tag{14}
+\end{align}
+\vspace{-0.35em}
+\end{block}
+\end{frame}
+
+
+% -------------------------
+% Slide 2: Step 2 (Mean ODE)
+% -------------------------
+\begin{frame}{Appendix: Proof of Theorem 1 - 2}
+\small
+\vspace{-0.35em}
+
+\metroset{block=fill}
+\begin{block}{2) Mean optimality $\Rightarrow$ ODE}
+\vspace{-0.2em}
+Decompose $\KL(p\|\pi)=H(p)-\E_p[\ln\pi(x)]$ with $\nabla_m H(p)=0$.
+IBP gives
+\[
+\nabla_m\KL(p\|\pi)=-\E_p[\nabla_x\ln\pi(x)].
+\]
+Set $\nabla_m L=0$:
+\[
+\frac{1}{h}(m-m_t)-\E_p[\nabla_x\ln\pi(x)]=0
+\qquad \text{(15)}.
+\]
+Let $h\downarrow 0$ (implicit Euler $\to$ ODE):
+\[
+\dot m_t=\E_{p_t}[\nabla_x\ln\pi(x)]
+=-\E_{p_t}[\nabla V(x)]
+\quad (\pi\propto e^{-V}).
+\]
+\vspace{-0.35em}
+\end{block}
+\end{frame}
+
+
+% -------------------------
+% Slide 3: Step 3 (Covariance optimality)
+% -------------------------
+\begin{frame}{Appendix: Proof of Theorem 1 - 3}
+\footnotesize
+\vspace{-0.45em}
+
+\metroset{block=fill}
+\begin{block}{3) Covariance optimality (KL + Bures)}
+\vspace{-0.2em}
+IBP twice:
+\[
+\nabla_\Sigma\KL(p\|\pi)
+=-\frac12\Sigma^{-1}-\frac12\,\E_p[\nabla_x^2\ln\pi(x)].
+\]
+Bures derivative uses the OT map between centered Gaussians:
+\[
+\nabla_\Sigma B^2(\Sigma_t,\Sigma)=I-T^{\Sigma,\Sigma_t},
+\quad
+T^{A,B}=A^{-1/2}(A^{1/2}BA^{1/2})^{1/2}A^{-1/2}.
+\]
+Set $\nabla_\Sigma L=0$:
+\[
+I=T^{\Sigma,\Sigma_t}+h\Sigma^{-1}+h\,\E_p[\nabla_x^2\ln\pi(x)]
+\qquad \text{(16)}.
+\]
+Multiply and symmetrize (keep $\Sigma$ symmetric).
+\vspace{-0.35em}
+\end{block}
+\end{frame}
+
+
+% -------------------------
+% Slide 4: Step 4 (OT linearization -> ODE)
+% -------------------------
+\begin{frame}{Appendix: Proof of Theorem 1 - 4}
+\footnotesize
+\vspace{-0.45em}
+
+\metroset{block=fill}
+\begin{block}{4) Linearize OT constraint $\Rightarrow$ ODE}
+\vspace{-0.2em}
+OT constraint (centered case, $T$ symmetric):
+\[
+T(\Sigma)\,\Sigma\,T(\Sigma)=\Sigma_t.
+\]
+Linearize at $\Sigma=\Sigma_t$ where $T(\Sigma_t)=I$:
+\[
+dT\,\Sigma_t + d\Sigma + \Sigma_t\,dT = 0
+\qquad \text{(20)}.
+\]
+With $\Sigma_{t+h}=\Sigma_t+h\dot\Sigma_t$ and $T(\Sigma_{t+h})=I+dT$,
+plug into the symmetrized optimality condition, divide by $h$, let $h\downarrow0$:
+\[
+\dot\Sigma_t
+=2I+\Sigma_t\,\E_{p_t}[\nabla_x^2\ln\pi]
++\E_{p_t}[\nabla_x^2\ln\pi]\,\Sigma_t
+\qquad \text{(21)}.
+\]
+\vspace{-0.35em}
+\end{block}
+\end{frame}
+
+
+\end{document}
