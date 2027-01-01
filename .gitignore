@@ -33,3 +33,8 @@ __pycache__/
 *.nav
 *.snm
 *.vrb
+
+# Scientific document drafts and preparation material
+/report/report_drafts/
+/report/presentation_drafts/
+/report/speaker_notes/
